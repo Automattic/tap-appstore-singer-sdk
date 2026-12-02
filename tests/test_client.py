@@ -36,7 +36,6 @@ class TestGetReport(unittest.TestCase):
         """Create a mock stream instance for testing."""
         self.mock_stream = MagicMock(spec=AppStoreStream)
         self.mock_stream.date_format = '%Y-%m-%d'
-        self.mock_stream.server_errors_on_recent_dates_mean_unpublished = True
         self.mock_stream.api = MagicMock()
         self.test_date = datetime(2024, 1, 15)
 
@@ -161,11 +160,6 @@ class TestGetReport(unittest.TestCase):
         with self.assertRaises(APIError):
             AppStoreStream._get_report.__wrapped__(self.mock_stream, yesterday)
 
-    def test_500_for_today_is_raised_when_the_stream_opts_out(self, mock_sleep):
-        self.mock_stream.server_errors_on_recent_dates_mean_unpublished = False
-        self.mock_stream.download_data.side_effect = self._server_error()
-        with self.assertRaises(APIError):
-            AppStoreStream._get_report.__wrapped__(self.mock_stream, self._utc_today())
 
     def test_error_without_a_status_code_for_today_is_raised(self, mock_sleep):
         self.mock_stream.download_data.side_effect = APIError("Some other API error")

@@ -230,9 +230,6 @@ class SubscriptionEventReportStream(client.AppStoreStream):
 
 class FinancialReportStream(client.AppStoreStream):
     name = "financial_report"
-    # financeReports takes fiscal-month labels, not calendar dates.
-    # It answers unpublished months with 404 "There were no sales for the date specified."
-    server_errors_on_recent_dates_mean_unpublished = False
     date_format = '%Y-%m'
     date_increment = relativedelta(months=1)
     skip_line_first_values = ["Total_Rows", "Total_Amount", "Total_Units"]
