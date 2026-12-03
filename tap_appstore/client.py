@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Callable
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import logging
 import requests
 from singer_sdk.streams import Stream
@@ -32,6 +32,11 @@ api_retry = retry(
     reraise=True,
 )
 
+# Apple publishes day D's daily report on D+1 Pacific time.
+# A report dated yesterday (UTC) or later may not exist yet.
+# Apple answers a request for a report it has not published with HTTP 500.
+UNPUBLISHED_WINDOW = timedelta(days=1)
+
 
 class AppStoreStream(Stream):
     """AppStore stream class."""
@@ -40,7 +45,6 @@ class AppStoreStream(Stream):
     skip_line_first_values = []
     replication_key = '_api_report_date'
     is_sorted = True
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.api = self.setup_api_connection()
@@ -116,6 +120,11 @@ class AppStoreStream(Stream):
         except APIError as e:
             if str(e).startswith('There were no') and str(e).endswith('for the date specified.') or str(e).startswith('Report is not available yet'):
                 logger.info(str(e))
+                return None
+            report_day = start_date.date() if isinstance(start_date, datetime) else start_date
+            recent = report_day >= datetime.now(timezone.utc).date() - UNPUBLISHED_WINDOW
+            if recent and getattr(e, 'status_code', 0) >= 500:
+                logger.warning(f'{self.tap_stream_id}: no report for {report_day} yet: {e}')
                 return None
             raise
 
